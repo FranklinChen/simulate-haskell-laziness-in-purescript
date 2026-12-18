@@ -1,10 +1,14 @@
-/bower_components/
-/node_modules/
-/.pulp-cache/
+# Compiler output and downloaded packages
 /output/
+/.spago/
+
+# REPL state and compiler caches
+.psc*
+.purs*
+.psa*
+
+# Generated documentation
 /generated-docs/
-/.psc-package/
-/.psc*
-/.purs*
-/.psa*
-/.spago
+
+# npm packages, if tools are installed locally
+/node_modules/

@@ -1,11 +1,14 @@
-module Test.Main where
+-- | Entry point for `spago test`: runs every suite.
+module Test.Main (main) where
 
 import Prelude
 
 import Effect (Effect)
-import Effect.Class.Console (log)
+import Test.LazinessTest as LazinessTest
+import Test.ObserveTest as ObserveTest
+import Test.Unit.Main (runTest)
 
 main :: Effect Unit
-main = do
-  log "🍝"
-  log "You should add some tests."
+main = runTest do
+  LazinessTest.tests
+  ObserveTest.tests

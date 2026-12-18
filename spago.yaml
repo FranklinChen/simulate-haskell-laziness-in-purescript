@@ -1,0 +1,23 @@
+package:
+  name: simulate-haskell-laziness-in-purescript
+  dependencies:
+    - effect
+    - either
+    - exceptions
+    - lazy
+    - lists
+    - partial
+    - prelude
+  test:
+    main: Test.Main
+    dependencies:
+      - refs
+      - test-unit
+workspace:
+  # Hide warnings from third-party packages, which we cannot fix. Warnings in our
+  # own code are still reported, and CI treats them as errors.
+  buildOpts:
+    censorLibraryWarnings: all
+  packageSet:
+    registry: 87.4.0
+  extraPackages: {}

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# The workflow only reads the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch makes an unfinished run obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The exact toolchain. Keep these versions in step with the README.
+env:
+  PURESCRIPT_VERSION: "0.15.17"
+  SPAGO_VERSION: "1.0.6"
+  PURS_TIDY_VERSION: "0.11.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+
+      # The tools come straight from npm because purescript-contrib/setup-purescript
+      # still runs on Node 20, which GitHub Actions has deprecated. The purescript
+      # package needs its install script in order to download the compiler.
+      - name: Install the PureScript toolchain
+        run: >-
+          npm install --global --allow-scripts=purescript
+          "purescript@${PURESCRIPT_VERSION}"
+          "spago@${SPAGO_VERSION}"
+          "purs-tidy@${PURS_TIDY_VERSION}"
+
+      # Only downloaded packages are cached. Compiled output is not, so that every
+      # run compiles from scratch and reports every warning.
+      - name: Cache PureScript packages
+        uses: actions/cache@v6
+        with:
+          path: .spago
+          key: ${{ runner.os }}-spago-${{ env.SPAGO_VERSION }}-${{ hashFiles('spago.lock') }}
+
+      - name: Check formatting
+        run: purs-tidy check 'src/**/*.purs' 'test/**/*.purs'
+
+      # --pure               use spago.lock exactly as committed
+      # --strict             treat warnings as errors
+      # --pedantic-packages  reject unused or undeclared dependencies
+      - name: Build
+        run: spago build --pure --strict --pedantic-packages
+
+      - name: Test
+        run: spago test --pure
+
+      - name: Run the demonstration
+        run: spago run --pure
