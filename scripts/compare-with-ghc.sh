@@ -18,6 +18,7 @@ readonly reference=haskell/Reference.hs
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+echo "Comparing with GHC $(ghc --numeric-version)."
 runghc "$reference" > "$work/recorded.txt"
 if ! diff "$traces" "$work/recorded.txt"; then
   echo "The recordings differ from those of GHC." >&2

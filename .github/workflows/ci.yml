@@ -19,7 +19,6 @@ env:
   PURESCRIPT_VERSION: "0.15.17"
   SPAGO_VERSION: "1.0.6"
   PURS_TIDY_VERSION: "0.11.1"
-  GHC_VERSION: "9.14.1"
 
 jobs:
   build:
@@ -74,10 +73,7 @@ jobs:
           spago run --pure --main Generate
           git diff --exit-code -- docs README.md
 
-      - uses: haskell-actions/setup@v2
-        with:
-          ghc-version: ${{ env.GHC_VERSION }}
-
       # The recordings behind the pictures, and their labels, must match real Haskell.
+      # This uses the GHC that the runner already has. Installing another one takes minutes.
       - name: Compare the recordings with GHC
         run: scripts/compare-with-ghc.sh
