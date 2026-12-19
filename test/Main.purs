@@ -5,10 +5,16 @@ import Prelude
 
 import Effect (Effect)
 import Test.LazinessTest as LazinessTest
+import Test.MarkupTest as MarkupTest
 import Test.ObserveTest as ObserveTest
+import Test.SnippetTest as SnippetTest
+import Test.TraceTest as TraceTest
 import Test.Unit.Main (runTest)
 
 main :: Effect Unit
 main = runTest do
   LazinessTest.tests
   ObserveTest.tests
+  TraceTest.tests
+  MarkupTest.tests
+  SnippetTest.tests

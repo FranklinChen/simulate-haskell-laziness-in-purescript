@@ -14,16 +14,23 @@ import Effect.Class (liftEffect)
 import Effect.Exception (try)
 import Laziness (Newtype(..), fData, fNewtype, fStrict, lazyIf, mkData, mkStrict, oneTwoThree, takeN, undefined)
 import Observe (evaluate)
+import Programs (Program)
+import Programs as Programs
 import Test.Transcript (Transcript, crashedAfter, printed, transcriptOf)
 import Test.Unit (Test, TestSuite, suite, test)
 import Test.Unit.Assert as Assert
 import Test.Unit.QuickCheck (quickCheck)
+import Trace (ignoreEvents)
 
 -- | Check exactly what printing a list produces.
 shouldPrint :: Lazy (List (Lazy Int)) -> Transcript -> Test
 shouldPrint lazyList expected = do
   actual <- liftEffect (transcriptOf lazyList)
   Assert.equal expected actual
+
+-- | Check exactly what one of the example programs prints.
+shouldRunTo :: Program -> Transcript -> Test
+shouldRunTo program = shouldPrint (program.run ignoreEvents)
 
 -- | Check that forcing a thunk crashes.
 -- |
@@ -70,17 +77,19 @@ tests = do
 
   suite "Matching an undefined field" do
     test "fData (MkData undefined) crashes at the second element" do
-      (defer \_ -> fData (mkData undefined)) `shouldPrint` crashedAfter "[1,"
+      Programs.dataField `shouldRunTo` crashedAfter "[1,"
     test "fStrict (MkStrict undefined) crashes before printing" do
-      (defer \_ -> fStrict (mkStrict undefined)) `shouldPrint` crashedAfter ""
+      Programs.strictField `shouldRunTo` crashedAfter ""
     test "fNewtype (MkNewtype undefined) crashes at the second element" do
-      (defer \_ -> fNewtype (MkNewtype undefined)) `shouldPrint` crashedAfter "[1,"
+      Programs.newtypeField `shouldRunTo` crashedAfter "[1,"
 
   suite "Matching an undefined argument" do
     test "fData undefined crashes before printing" do
-      (defer \_ -> fData undefined) `shouldPrint` crashedAfter ""
+      Programs.dataArgument `shouldRunTo` crashedAfter ""
     test "fStrict undefined crashes before printing" do
-      (defer \_ -> fStrict undefined) `shouldPrint` crashedAfter ""
+      Programs.strictArgument `shouldRunTo` crashedAfter ""
+    test "fNewtype undefined crashes at the second element" do
+      Programs.newtypeArgument `shouldRunTo` crashedAfter "[1,"
 
   suite "takeN" do
     test "keeps the first elements" do
@@ -90,7 +99,7 @@ tests = do
     test "agrees with the library's take for every count" do
       quickCheck \n -> values (takeN n (force oneTwoThree)) == values (take n (force oneTwoThree))
     test "never evaluates an element" do
-      (defer \_ -> takeN 1 (cons (pure 1) (cons undefined nil))) `shouldPrint` printed "[1]"
+      Programs.unusedElement `shouldRunTo` printed "[1]"
 
   suite "lazyIf" do
     test "chooses the same branch as the built-in if" do

@@ -18,12 +18,15 @@
 -- | | `data Data = MkData Int`        | `Lazy`                 | `Lazy`           |
 -- | | `data StrictData = MkStrict !Int` | `Lazy`               | none             |
 -- | | `newtype Newtype = MkNewtype Int` | none                 | `Lazy`           |
+-- |
+-- | (The `snippet` and `end` comments mark code that is copied into the lesson and
+-- | the README. See `Snippet`.)
 module Laziness
   ( Data
   , Data'(..)
   , Newtype(..)
   , StrictData
-  , StrictData'
+  , StrictData'(..)
   , fData
   , fNewtype
   , fStrict
@@ -52,13 +55,16 @@ import Partial.Unsafe (unsafeCrashWith)
 -- | makes it a probe: wherever the crash appears is where evaluation happened.
 -- |
 -- | By the translation rule, Haskell's `a` becomes `Lazy a`. Without the
--- | `defer`, strict PureScript would crash while loading this module.
+-- | `defer`, strict PureScript would crash while loading this module. The message
+-- | is the one that GHC gives.
 undefined :: forall a. Lazy a
-undefined = defer \_ -> unsafeCrashWith "undefined"
+undefined = defer \_ -> unsafeCrashWith "Prelude.undefined"
 
 --------------------------------------------------------------------------------
 -- data: lazy constructor, lazy field
 --------------------------------------------------------------------------------
+
+-- snippet: Data
 
 -- | Haskell: `data Data = MkData Int`
 -- |
@@ -69,6 +75,8 @@ type Data = Lazy Data'
 -- | The evaluated form of `Data`: the constructor is known, but its field may
 -- | still be an unevaluated thunk.
 data Data' = MkData (Lazy Int)
+
+-- end: Data
 
 -- | Haskell: the expression `MkData n`
 -- |
@@ -94,6 +102,8 @@ fData lazyData = case force lazyData of
 -- data with a strict field: lazy constructor, evaluated field
 --------------------------------------------------------------------------------
 
+-- snippet: StrictData
+
 -- | Haskell: `data StrictData = MkStrict !Int`
 -- |
 -- | The value as a whole is still lazy. Only the field has lost its `Lazy`.
@@ -102,7 +112,7 @@ type StrictData = Lazy StrictData'
 -- | The evaluated form of `StrictData`. The field is a plain `Int`, so the type
 -- | itself guarantees that it has already been evaluated.
 -- |
--- | `MkStrict` is not exported; build values with `mkStrict`.
+-- | To translate a Haskell expression `MkStrict n`, use `mkStrict`.
 data StrictData' = MkStrict Int
 
 -- | Haskell: the expression `MkStrict n`
@@ -113,6 +123,8 @@ data StrictData' = MkStrict Int
 -- | something demands it.
 mkStrict :: Lazy Int -> StrictData
 mkStrict lazyN = defer \_ -> MkStrict (force lazyN)
+
+-- end: StrictData
 
 -- | Haskell:
 -- |
@@ -133,12 +145,16 @@ fStrict lazyStrict = case force lazyStrict of
 -- newtype: no constructor at run time, lazy field
 --------------------------------------------------------------------------------
 
+-- snippet: Newtype
+
 -- | Haskell: `newtype Newtype = MkNewtype Int`
 -- |
 -- | A newtype constructor exists only at compile time, so there is nothing to
 -- | suspend and no outer `Lazy`. At run time a `Newtype` *is* its `Lazy Int`.
 -- | PureScript's own `newtype` is erased in the same way.
 newtype Newtype = MkNewtype (Lazy Int)
+
+-- end: Newtype
 
 -- | Haskell:
 -- |

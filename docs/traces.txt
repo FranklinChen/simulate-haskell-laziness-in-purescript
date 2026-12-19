@@ -1,0 +1,64 @@
+let n = 2 + 3 in [n, n]
+  print [
+  begin n
+  return n = 5
+  print 5,5]
+  finished
+let n = undefined in take 1 [1, n]
+  print [1]
+  finished
+fData (MkData 10)
+  begin argument
+  return argument = MkData _
+  print [1,
+  begin field
+  return field = 10
+  print 10]
+  finished
+fStrict (MkStrict 10)
+  begin argument
+  begin field
+  return field = 10
+  return argument = MkStrict 10
+  print [1,10]
+  finished
+fNewtype (MkNewtype 10)
+  print [1,
+  begin field
+  return field = 10
+  print 10]
+  finished
+fData (MkData undefined)
+  begin argument
+  return argument = MkData _
+  print [1,
+  begin field
+  crash field
+  crashed: Prelude.undefined
+fStrict (MkStrict undefined)
+  begin argument
+  begin field
+  crash field
+  crash argument
+  crashed: Prelude.undefined
+fNewtype (MkNewtype undefined)
+  print [1,
+  begin field
+  crash field
+  crashed: Prelude.undefined
+fData undefined
+  begin argument
+  crash argument
+  crashed: Prelude.undefined
+fStrict undefined
+  begin argument
+  crash argument
+  crashed: Prelude.undefined
+fNewtype undefined
+  print [1,
+  begin argument
+  crash argument
+  crashed: Prelude.undefined
+const [1] (MkStrict undefined)
+  print [1]
+  finished

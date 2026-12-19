@@ -1,17 +1,23 @@
 package:
   name: simulate-haskell-laziness-in-purescript
   dependencies:
+    - arrays
     - effect
     - either
     - exceptions
+    - foldable-traversable
     - lazy
     - lists
+    - maybe
+    - node-buffer
+    - node-fs
     - partial
     - prelude
+    - refs
+    - strings
   test:
     main: Test.Main
     dependencies:
-      - refs
       - test-unit
 workspace:
   # Hide warnings from third-party packages, which we cannot fix. Warnings in our

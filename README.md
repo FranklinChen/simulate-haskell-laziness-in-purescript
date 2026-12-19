@@ -4,39 +4,79 @@
 
 What is the difference between these three Haskell types?
 
+<!-- snippet: haskell/Reference.hs types -->
 ```haskell
-data    Data       = MkData    Int
-data    StrictData = MkStrict  !Int
-newtype Newtype    = MkNewtype Int
+data Data = MkData Int
+data StrictData = MkStrict !Int
+newtype Newtype = MkNewtype Int
 ```
 
 With ordinary values they behave alike. The difference is in *when* things are
-evaluated, and Haskell keeps that out of sight. PureScript looks much like
-Haskell but is strict, so any laziness has to be written down. Translating the
-three types into PureScript makes the difference visible in the types.
+evaluated, and Haskell keeps that out of sight. This project makes it visible in
+two ways:
+
+- **In pictures**, generated from recordings of real runs.
+- **In types**, by translating Haskell into PureScript. It looks much like Haskell
+  but is strict, so any laziness has to be written down.
 
 The examples come from [this video](https://www.youtube.com/watch?v=xOGsS9rApD8).
 
-## A puzzle to start with
+## Start with the visual lesson
 
-Define the same function for each type:
+Clone the repository and open `docs/index.html` in a browser. In five short
+chapters, you predict what happens, step through the recording, and then read the
+explanation. Nothing needs to be installed.
 
+## The lesson in two pictures
+
+Take the same function for each type:
+
+<!-- snippet: haskell/Reference.hs functions -->
 ```haskell
-fData    (MkData n)    = [1, n]
-fStrict  (MkStrict n)  = [1, n]
+fData :: Data -> [Int]
+fData (MkData n) = [1, n]
+
+fStrict :: StrictData -> [Int]
+fStrict (MkStrict n) = [1, n]
+
+fNewtype :: Newtype -> [Int]
 fNewtype (MkNewtype n) = [1, n]
 ```
 
-In Haskell, `undefined` crashes when it is evaluated and is harmless until then.
-Before reading on, guess how much of the list each of these prints before it
-crashes:
+In Haskell, `undefined` crashes when it is evaluated and is harmless until then, so
+a crash reveals when evaluation happens. Time runs from left to right.
 
-| Argument                     | `fData` | `fStrict` | `fNewtype` |
-| ---------------------------- | ------- | --------- | ---------- |
-| the constructor on `undefined` | ?     | ?         | ?          |
-| `undefined` itself           | ?       | ?         | ?          |
+**An undefined field.** Only `fStrict` crashes before printing anything, because
+its field is evaluated *during* the evaluation of the argument:
 
-## The one idea you need
+![Timelines for an undefined field. fData and fNewtype print "[1," and then crash. fStrict crashes before printing anything.](docs/undefined-field.svg)
+
+**An undefined argument.** Only `fNewtype` prints something. A newtype has no
+constructor at run time, so matching on it evaluates nothing:
+
+![Timelines for an undefined argument. fData and fStrict crash before printing anything. fNewtype prints "[1," and then crashes.](docs/undefined-argument.svg)
+
+Each type behaves differently across the two experiments, so together they tell
+the three types apart.
+
+## Why you can trust the pictures
+
+None of them is drawn by hand:
+
+1. Each thunk is wrapped in a *probe*, which reports when its evaluation begins
+   and how it ends. The functions being studied are not modified.
+2. The programs run, and their reports are recorded in
+   [docs/traces.txt](docs/traces.txt).
+3. The pictures are generated from the recordings.
+4. [haskell/Reference.hs](haskell/Reference.hs) runs the same programs with the
+   same probes in real Haskell. CI fails unless both recordings are identical.
+5. The label of each picture, such as `fData (MkData undefined)`, is also run as a
+   Haskell expression. It must print the same text and end in the same way.
+
+The code shown here and in the lesson is copied from the source files by the same
+generator.
+
+## The translation into PureScript
 
 A **thunk** is a suspended computation. PureScript's `Lazy a` is a thunk that
 produces an `a`:
@@ -57,8 +97,10 @@ wherever Haskell does not have a thunk.
 
 ### `data`: two thunks
 
+<!-- snippet: src/Laziness.purs Data -->
 ```purescript
 type Data = Lazy Data'
+
 data Data' = MkData (Lazy Int)
 ```
 
@@ -67,8 +109,10 @@ constructor it has, so it forces the outer thunk. It leaves the field alone.
 
 ### `data` with a strict field: one thunk, around everything
 
+<!-- snippet: src/Laziness.purs StrictData -->
 ```purescript
 type StrictData = Lazy StrictData'
+
 data StrictData' = MkStrict Int
 
 mkStrict :: Lazy Int -> StrictData
@@ -85,6 +129,7 @@ something demands it.
 
 ### `newtype`: one thunk, around the field
 
+<!-- snippet: src/Laziness.purs Newtype -->
 ```purescript
 newtype Newtype = MkNewtype (Lazy Int)
 ```
@@ -100,22 +145,6 @@ at run time, so there is no outer thunk, and pattern matching forces nothing.
 | `data StrictData = MkStrict !Int` | yes          | no           | the constructor and field |
 | `newtype Newtype = MkNewtype Int` | no           | yes          | nothing                   |
 
-## The answer
-
-| Argument                     | `fData`      | `fStrict`    | `fNewtype`   |
-| ---------------------------- | ------------ | ------------ | ------------ |
-| the constructor on `undefined` | `[1,` crash | crash       | `[1,` crash  |
-| `undefined` itself           | crash        | crash        | `[1,` crash  |
-
-- **First row:** `fStrict` stands out, because evaluating its constructor also
-  evaluates the field. The other two get as far as printing the field.
-- **Second row:** `fNewtype` stands out, because it has no constructor to
-  evaluate. For a newtype, `undefined` and `MkNewtype undefined` are the same
-  value, which is why its two answers are equal.
-
-Each column is different, so these two experiments are enough to tell the three
-types apart.
-
 ## Run it
 
 You need [Node.js](https://nodejs.org/) and these tools (the versions CI uses):
@@ -127,56 +156,53 @@ npm install --global purescript@0.15.17 spago@1.0.6
 Then:
 
 ```bash
-spago run    # print the demonstration
-spago test   # check every claim above
+spago run                  # print what each program prints
+spago run --main Generate  # record the programs and regenerate docs/
+spago test                 # run the tests
 ```
 
-The heart of the demonstration's output:
+With [GHC](https://www.haskell.org/ghcup/) installed, you can compare the
+recordings with real Haskell yourself:
 
-```text
-2. An undefined field: only the strict field is evaluated by the match.
-
-  fData (MkData undefined)  =>  [1,*** Exception: undefined
-  fStrict (MkStrict undefined)  =>  *** Exception: undefined
-  fNewtype (MkNewtype undefined)  =>  [1,*** Exception: undefined
-
-3. An undefined argument: only the newtype match succeeds.
-
-  fData undefined  =>  *** Exception: undefined
-  fStrict undefined  =>  *** Exception: undefined
-  fNewtype undefined  =>  [1,*** Exception: undefined
+```bash
+scripts/compare-with-ghc.sh
 ```
 
 ## Read the code
 
-Start with `src/Laziness.purs`. It is the whole lesson, and it is written to be
-read from top to bottom.
+Start with `src/Laziness.purs`, which contains the three types and is written to be
+read from top to bottom. Then look at `probe` in `src/Trace.purs`.
 
-| File                     | Purpose                                              |
-| ------------------------ | ---------------------------------------------------- |
-| `src/Laziness.purs`      | The three types, their functions, and `undefined`    |
-| `src/Observe.purs`       | Prints a list piece by piece, and catches the crash  |
-| `src/Observe.js`         | Writes to standard output without a newline          |
-| `src/Main.purs`          | The demonstration                                    |
-| `test/LazinessTest.purs` | Checks what each type evaluates, and when            |
-| `test/ObserveTest.purs`  | Checks the printing that the other tests rely on     |
-| `test/Transcript.purs`   | Records what was printed before a crash              |
+| File                   | Purpose                                                  |
+| ---------------------- | -------------------------------------------------------- |
+| `src/Laziness.purs`    | The three types, their functions, and `undefined`        |
+| `src/Programs.purs`    | The example programs, with probes                        |
+| `src/Observe.purs`     | Prints a list piece by piece, and catches the crash      |
+| `src/Trace.purs`       | Probes, and recording a run                              |
+| `src/Replay.purs`      | Turns a recording into steps, with captions              |
+| `src/Timeline.purs`    | Draws the steps as SVG                                   |
+| `src/Lesson.purs`      | The text of the visual lesson                            |
+| `src/Snippet.purs`     | Copies code from the source into the lesson and README   |
+| `src/Generate.purs`    | Writes the files in `docs`                               |
+| `haskell/Reference.hs` | The same programs in Haskell                             |
 
 ## Exercises
 
-1. In `mkStrict`, move the `force` outside the `defer`. Which tests fail, and
-   what would that version of `!` mean?
-2. Add `data Both = MkBoth Int !Int`. Where does each `Lazy` go? What should
-   matching on `MkBoth undefined 2` evaluate, and what about
+1. In `mkStrict`, move the `force` outside the `defer`. Predict which recordings
+   change, then run the tests.
+2. Add the program `fData (MkData (2 + 3))` to `src/Programs.purs` and
+   `haskell/Reference.hs`. Predict its recording, then compare the two.
+3. Add the type `data Both = MkBoth Int !Int`. Where does each `Lazy` go? What
+   should matching on `MkBoth undefined 2` evaluate, and what about
    `MkBoth 1 undefined`?
-3. `takeN` takes all its steps at once. Make it lazy, like Haskell's `take`, so
+4. `takeN` takes all its steps at once. Make it lazy, like Haskell's `take`, so
    that it walks the list only as elements are demanded.
 
 ## Limits of the simulation
 
 - **Function calls are still strict.** Calling `fData undefined` in PureScript
   crashes immediately, whereas in Haskell the call is itself a thunk. The
-  demonstration and the tests therefore write `defer \_ -> fData undefined`.
+  programs and the tests therefore write `defer \_ -> fData undefined`.
 - **Only what matters is lazy.** Translating Haskell completely would wrap every
   argument and result in `Lazy`. For example, `takeN` takes a plain `Int`.
 
