@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/FranklinChen/simulate-haskell-laziness-in-purescript/actions/workflows/ci.yml/badge.svg)](https://github.com/FranklinChen/simulate-haskell-laziness-in-purescript/actions/workflows/ci.yml)
 
+**Interactive lesson: <https://franklinchen.github.io/simulate-haskell-laziness-in-purescript/>**
+
 What is the difference between these three Haskell types?
 
 <!-- snippet: haskell/Reference.hs types -->
@@ -23,9 +25,14 @@ The examples come from [this video](https://www.youtube.com/watch?v=xOGsS9rApD8)
 
 ## Start with the visual lesson
 
-Clone the repository and open `docs/index.html` in a browser. In five short
-chapters, you predict what happens, step through the recording, and then read the
-explanation. Nothing needs to be installed.
+**[Open the lesson](https://franklinchen.github.io/simulate-haskell-laziness-in-purescript/)**
+
+In five short chapters, you predict what happens, step through the recording, and then
+read the explanation. Nothing needs to be installed. To read it offline, clone the
+repository and open `docs/index.html`.
+
+A second lesson, [What a proof cannot see](https://franklinchen.github.io/laziness-lean/),
+continues the story in Lean, where lazy and strict programs are provably equal.
 
 ## The lesson in two pictures
 

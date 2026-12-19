@@ -59,7 +59,9 @@ Programs --record--> Trace --replay--> Snapshot --frame--> Markup --render--> do
   Nothing else should be written twice.
 - **`docs/index.html`** needs no JavaScript. Each run is a group of radio buttons,
   and `docs/lesson.css` shows the frame that belongs to the chosen one.
-- **`docs/lesson.css`** is the only file in `docs/` that is edited by hand.
+- **`docs/lesson.css`** is the only file in `docs/` that is edited by hand. GitHub Pages
+  publishes this folder from the `main` branch. The empty file `.nojekyll` tells it to
+  serve the files unchanged.
 - **`test/Transcript.purs`** passes a function that records text instead, so a
   test can compare exactly what was printed before a crash.
 

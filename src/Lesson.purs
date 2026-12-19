@@ -129,6 +129,12 @@ sources =
   [ element "h2" [] [ text "Where the pictures come from" ]
   , paragraph
       "None of them is drawn by hand. Each thunk is wrapped in a probe that reports when its evaluation begins and ends, and the pictures are generated from those reports. The same programs run with the same probes in real Haskell, and the two recordings must be identical."
+  , element "h2" [] [ text "Where to go next" ]
+  , element "p" []
+      [ text "In Lean, lazy and strict programs can be proved equal, and yet they run differently. The next lesson shows how: "
+      , element "a" [ "href" := "https://franklinchen.github.io/laziness-lean/" ] [ text "What a proof cannot see" ]
+      , text "."
+      ]
   ]
 
 --------------------------------------------------------------------------------
