@@ -11,9 +11,10 @@ import Data.Foldable (all, for_)
 import Data.Lazy (Lazy, defer)
 import Data.List.Lazy (nil)
 import Data.Maybe (Maybe(..))
+import Data.String (Pattern(..), contains)
 import Effect.Class (liftEffect)
 import Laziness (undefined)
-import Programs (Program, allPrograms, strictField)
+import Programs (Program, allPrograms, dataField, strictField)
 import Replay (Snapshot, ThunkState(..), replay)
 import Test.Transcript (transcriptOf)
 import Test.Unit (Test, TestSuite, suite, test)
@@ -49,6 +50,15 @@ tests = do
       forEachTrace \program trace ->
         Assert.assert ("missing a thunk: " <> program.haskell)
           (all (_ `Array.elem` program.thunks) (Array.mapMaybe startedThunk trace.events))
+    test "explains whether the list or an element is needed" do
+      trace <- liftEffect (record dataField.run)
+      Assert.equal
+        [ "Nothing can be printed until we know the list, and that depends on the argument. So its evaluation begins."
+        , "Printing the next element needs the field, so its evaluation begins."
+        ]
+        ( Array.filter (contains (Pattern "evaluation begins"))
+            (map _.caption (replay dataField.thunks trace))
+        )
     test "never changes a thunk after its evaluation has ended" do
       forEachTrace \program trace -> do
         let snapshots = replay program.thunks trace

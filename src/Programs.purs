@@ -33,7 +33,8 @@ type Program =
   , run :: Recorder -> Lazy (List (Lazy Int)) -- ^ the same expression, with probes
   }
 
--- | Every program, in the order in which the lesson presents them.
+-- | Every program, grouped by experiment. The lesson presents them type by type
+-- | instead.
 allPrograms :: Array Program
 allPrograms =
   [ sharing

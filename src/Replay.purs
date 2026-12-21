@@ -8,7 +8,7 @@ module Replay
 import Prelude
 
 import Data.Array as Array
-import Data.Foldable (any, foldl)
+import Data.Foldable (any)
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..))
 import Data.Show.Generic (genericShow)
@@ -32,24 +32,22 @@ instance Show ThunkState where
 type Snapshot =
   { states :: Array { thunk :: Thunk, state :: ThunkState }
   , printed :: Maybe String -- ^ the text that this event printed, if any
-  , caption :: String -- ^ the event in words
+  , output :: String -- ^ everything printed so far
+  , caption :: String -- ^ the event in words, with code between backticks
   }
 
 -- | One snapshot for the start, then one after each event.
 replay :: Array Thunk -> Trace -> Array Snapshot
-replay thunks trace = addEnding trace.ending (foldl addEvent [ start ] trace.events)
+replay thunks trace =
+  addEnding trace.ending (Array.cons start (Array.scanl next start trace.events))
   where
   start :: Snapshot
   start =
     { states: map { thunk: _, state: Waiting } thunks
     , printed: Nothing
+    , output: ""
     , caption: "Nothing has been evaluated yet. Now we ask to print the list."
     }
-
-  addEvent :: Array Snapshot -> Event -> Array Snapshot
-  addEvent snapshots event = case Array.last snapshots of
-    Nothing -> snapshots
-    Just before -> Array.snoc snapshots (next before event)
 
 -- | The situation that an event leads to.
 next :: Snapshot -> Event -> Snapshot
@@ -57,21 +55,29 @@ next before event = case event of
   Began thunk ->
     { states: become thunk Evaluating
     , printed: Nothing
+    , output: before.output
     , caption: case thunksThatAre Evaluating before of
-        [] -> "Printing needs " <> inWords thunk <> ", so its evaluation begins."
+        -- Printing asks for the list itself first, and only then for its elements.
+        [] | before.output == "" ->
+          "Nothing can be printed until we know the list, and that depends on "
+            <> inWords thunk
+            <> ". So its evaluation begins."
+        [] -> "Printing the next element needs " <> inWords thunk <> ", so its evaluation begins."
         waiting -> "Evaluating " <> listInWords waiting <> " requires " <> inWords thunk
           <> ", so that is evaluated too."
     }
   Returned thunk value ->
     { states: become thunk (Evaluated value)
     , printed: Nothing
-    , caption: "The result is " <> value <> ". " <> case stripSuffix (Pattern "_") value of
-        Just _ -> "The _ stands for the field, which is still not evaluated."
+    , output: before.output
+    , caption: "The result is `" <> value <> "`. " <> case stripSuffix (Pattern "_") value of
+        Just _ -> "The `_` stands for the field, which is still not evaluated."
         Nothing -> "It is remembered, so " <> inWords thunk <> " is never evaluated again."
     }
   Threw thunk ->
     { states: become thunk Failed
     , printed: Nothing
+    , output: before.output
     , caption:
         if any (\entry -> entry.state == Failed) before.states then
           "The crash passes on to " <> inWords thunk <> ", which was waiting for the result."
@@ -80,7 +86,8 @@ next before event = case event of
   Printed text ->
     { states: before.states
     , printed: Just text
-    , caption: "Now " <> text <> " can be printed, without evaluating anything else."
+    , output: before.output <> text
+    , caption: "Now `" <> text <> "` can be printed, without evaluating any other thunk shown here."
     }
   where
   become :: Thunk -> ThunkState -> Array { thunk :: Thunk, state :: ThunkState }
@@ -108,7 +115,7 @@ inWords :: Thunk -> String
 inWords = case _ of
   Argument -> "the argument"
   Field -> "the field"
-  Variable -> "n"
+  Variable -> "`n`"
 
 listInWords :: Array Thunk -> String
 listInWords = joinWith " or " <<< map inWords

@@ -195,18 +195,61 @@ read from top to bottom. Then look at `probe` in `src/Trace.purs`.
 
 ## Exercises
 
-1. In `mkStrict`, move the `force` outside the `defer`. Predict which recordings
-   change, then run the tests.
+1. In `mkStrict`, evaluate the field too early:
+
+   ```purescript
+   mkStrict lazyN = let n = force lazyN in defer \_ -> MkStrict n
+   ```
+
+   Predict which recordings change. Then run `spago run --main Generate` and look at
+   `git diff docs/traces.txt`.
+
+   <details><summary>Answer</summary>
+
+   All three programs that use `MkStrict`. The field is now evaluated before the
+   argument, not inside it, and `const [1] (MkStrict undefined)` crashes although nothing
+   needs the constructor.
+
+   </details>
 2. Add the program `fData (MkData (2 + 3))` to `src/Programs.purs` and
-   `haskell/Reference.hs`. Predict its recording, then compare the two.
+   `haskell/Reference.hs`, at the same place in both lists. Predict its recording, then
+   regenerate `docs/` and run `scripts/compare-with-ghc.sh`.
 3. Add the type `data Both = MkBoth Int !Int`. Where does each `Lazy` go? What
    should matching on `MkBoth undefined 2` evaluate, and what about
    `MkBoth 1 undefined`?
+
+   <details><summary>Answer</summary>
+
+   ```purescript
+   type Both = Lazy Both'
+
+   data Both' = MkBoth (Lazy Int) Int
+
+   mkBoth :: Lazy Int -> Lazy Int -> Both
+   mkBoth lazyA lazyB = defer \_ -> MkBoth lazyA (force lazyB)
+   ```
+
+   Matching always evaluates the constructor and the second field. So it succeeds on
+   `MkBoth undefined 2` and crashes on `MkBoth 1 undefined`.
+
+   </details>
 4. `takeN` takes all its steps at once. Make it lazy, like Haskell's `take`, so
-   that it walks the list only as elements are demanded.
+   that it walks the list only as elements are demanded. To see the difference, print
+   the first two elements of a list whose tail is `undefined`.
+
+   <details><summary>Hint</summary>
+
+   A `List` from `Data.List.Lazy` is a wrapper around a `Lazy (Step a)`. Its constructor
+   is in `Data.List.Lazy.Types`, so you can `defer` the whole body of `takeN`.
+
+   </details>
 
 ## Limits of the simulation
 
+- **GHC may evaluate earlier when it optimizes.** Haskell promises the result of a
+  program, not the order of evaluation. The recordings are compared with unoptimized
+  code, which follows the simple rules taught here. With `-O2`, GHC 9.14.1 evaluates `n`
+  in `let n = 2 + 3 in [n, n]` before it prints `[`.
 - **Function calls are still strict.** Calling `fData undefined` in PureScript
   crashes immediately, whereas in Haskell the call is itself a thunk. The
   programs and the tests therefore write `defer \_ -> fData undefined`.

@@ -5,6 +5,7 @@ module Markup
   , Markup
   , attribute
   , element
+  , prose
   , render
   , text
   , (:=)
@@ -12,8 +13,10 @@ module Markup
 
 import Prelude
 
+import Data.Array as Array
 import Data.Foldable (foldMap)
-import Data.String (Pattern(..), Replacement(..), replaceAll)
+import Data.Int (odd)
+import Data.String (Pattern(..), Replacement(..), replaceAll, split)
 
 -- | An element with its attributes and children, or plain text.
 data Markup
@@ -33,6 +36,15 @@ element = Element
 
 text :: String -> Markup
 text = Text
+
+-- | A sentence in which backticks mark code, as in Markdown. Splitting at the
+-- | backticks leaves the code in the pieces with odd positions.
+prose :: String -> Array Markup
+prose = Array.mapWithIndex piece <<< split (Pattern "`")
+  where
+  piece position content
+    | odd position = element "code" [] [ text content ]
+    | otherwise = text content
 
 -- | Convert to source text. An element without children is written `<name />`,
 -- | which suits SVG and HTML's void elements, such as `input`. Other HTML elements

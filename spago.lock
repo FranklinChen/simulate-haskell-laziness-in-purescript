@@ -10,6 +10,7 @@
             "either",
             "exceptions",
             "foldable-traversable",
+            "integers",
             "lazy",
             "lists",
             "maybe",
@@ -30,7 +31,7 @@
     },
     "package_set": {
       "address": {
-        "registry": "87.4.0"
+        "registry": "87.6.0"
       },
       "compiler": ">=0.15.17 <0.16.0",
       "content": {
@@ -80,6 +81,7 @@
         "blessed": "1.0.0",
         "bolson": "0.3.9",
         "bookhound": "0.1.7",
+        "bosun-state": "0.1.0",
         "bower-json": "3.0.0",
         "bytestrings": "9.0.0",
         "call-by-name": "4.0.1",
@@ -181,6 +183,7 @@
         "fixed-points": "7.0.0",
         "fixed-precision": "5.0.0",
         "flame": "1.6.0",
+        "flight-calendar": "1.0.0",
         "float32": "2.0.0",
         "fmt": "0.2.1",
         "foldable-traversable": "6.0.1",
@@ -237,7 +240,7 @@
         "halogen-use-trigger-hooks": "1.0.0",
         "halogen-vdom": "8.0.0",
         "halogen-vdom-string-renderer": "0.5.0",
-        "halogen-widgets": "0.6.0",
+        "halogen-widgets": "0.6.1",
         "halogen-xterm": "2.0.0",
         "harmonia": "0.3.0",
         "hawser": "0.1.1",
@@ -698,7 +701,7 @@
         "yoga-scylladb": "0.1.1",
         "yoga-shadcn": "2.0.0",
         "yoga-sql-types": "0.2.0",
-        "yoga-sqlite": "0.3.4",
+        "yoga-sqlite": "0.3.5",
         "yoga-sqlite-om": "0.3.0",
         "yoga-sse": "0.1.1",
         "yoga-subtlecrypto": "0.1.0",

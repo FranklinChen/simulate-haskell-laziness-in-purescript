@@ -26,7 +26,7 @@ purs-tidy format-in-place 'src/**/*.purs' 'test/**/*.purs'  # Format
 Spago does not repeat warnings for modules that are already compiled. Delete
 `output/` first to be sure that a build is clean.
 
-CI (`.github/workflows/ci.yml`) checks formatting, builds from scratch, runs the
+CI (`.github/workflows/ci.yml`) checks formatting and `spago.lock`, builds from scratch, runs the
 tests, and runs the demonstration. It also fails if the generated documents are not
 up to date, if the recordings differ from those of GHC, or if a shell script does
 not pass `shellcheck`.
@@ -78,15 +78,18 @@ Programs --record--> Trace --replay--> Snapshot --frame--> Markup --render--> do
   before running any, so a crash comes before the output that should precede it.
 - **Test when a crash happens, not just that it happens.** The three types differ
   only in timing. Use `shouldPrint` with `crashedAfter`.
-
 - **A probe's description must not force another thunk.** That would change the
   evaluation order being measured. This is why `MkData` is described as `MkData _`.
 - **Never edit a picture or a recording to fix it.** If one looks wrong, the
   program, the probe, or the drawing code is wrong.
-
 - **A label must describe its program.** `scripts/compare-with-ghc.sh` runs each label
   as Haskell, but it compares only what is printed and how the run ends. It cannot
   tell `fStrict undefined` from `fStrict (MkStrict undefined)`.
+- **Compare only with unoptimized Haskell.** `runghc` does not optimize. With `-O2`, GHC
+  evaluates `n` in the first program earlier, so its recording differs.
+- **`spago build --pure` does not notice an outdated `spago.lock`.** It silently builds
+  the old versions. After changing `spago.yaml`, run `spago install` and commit both
+  files. CI checks this.
 
 ## Conventions
 

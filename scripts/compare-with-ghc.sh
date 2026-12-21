@@ -7,6 +7,9 @@
 #    Haskell that prints the same text and ends in the same way. This shows that the
 #    labels in the pictures describe the code that was recorded.
 #
+# Neither runghc nor "ghc -e" optimizes. That matters, because optimized code may
+# evaluate things earlier.
+#
 # Run it from anywhere. It needs ghc and runghc.
 
 set -euo pipefail

@@ -6,6 +6,7 @@ package:
     - either
     - exceptions
     - foldable-traversable
+    - integers
     - lazy
     - lists
     - maybe
@@ -25,5 +26,5 @@ workspace:
   buildOpts:
     censorLibraryWarnings: all
   packageSet:
-    registry: 87.4.0
+    registry: 87.6.0
   extraPackages: {}

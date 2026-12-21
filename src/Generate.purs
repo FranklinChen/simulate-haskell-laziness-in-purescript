@@ -10,7 +10,7 @@ import Prelude
 
 import Data.Either (Either, either)
 import Data.Foldable (fold)
-import Data.Traversable (for, traverse)
+import Data.Traversable (for)
 import Effect (Effect)
 import Effect.Exception (throw)
 import Lesson (LessonCode, TypeCode, lessonPage)
@@ -37,34 +37,39 @@ main = do
     renderTrace program.haskell <$> record program.run
   writeTextFile UTF8 "docs/traces.txt" (fold traces)
 
-  fields <- traverse runProgram [ Programs.dataField, Programs.strictField, Programs.newtypeField ]
-  arguments <- traverse runProgram
-    [ Programs.dataArgument, Programs.strictArgument, Programs.newtypeArgument ]
-  writeMarkup "docs/undefined-field.svg" "" (comparison "Timelines for an undefined field" fields)
-  writeMarkup "docs/undefined-argument.svg" "" (comparison "Timelines for an undefined argument" arguments)
-
   sharing <- runProgram Programs.sharing
   unusedElement <- runProgram Programs.unusedElement
   dataDefined <- runProgram Programs.dataDefined
   dataField <- runProgram Programs.dataField
+  dataArgument <- runProgram Programs.dataArgument
   strictDefined <- runProgram Programs.strictDefined
   strictField <- runProgram Programs.strictField
+  strictArgument <- runProgram Programs.strictArgument
   strictUnused <- runProgram Programs.strictUnused
   newtypeDefined <- runProgram Programs.newtypeDefined
   newtypeField <- runProgram Programs.newtypeField
+  newtypeArgument <- runProgram Programs.newtypeArgument
+
+  -- The two pictures in the README.
+  writeMarkup "docs/undefined-field.svg" "" $
+    comparison "Timelines for an undefined field" [ dataField, strictField, newtypeField ]
+  writeMarkup "docs/undefined-argument.svg" "" $
+    comparison "Timelines for an undefined argument" [ dataArgument, strictArgument, newtypeArgument ]
+
   code <- orThrow (lessonCode haskell purescript)
   writeMarkup "docs/index.html" "<!DOCTYPE html>\n" $ lessonPage code
     { sharing
     , unusedElement
     , dataDefined
     , dataField
+    , dataArgument
     , strictDefined
     , strictField
+    , strictArgument
     , strictUnused
     , newtypeDefined
     , newtypeField
-    , fields
-    , arguments
+    , newtypeArgument
     }
 
 -- | Collect the code that the lesson shows.

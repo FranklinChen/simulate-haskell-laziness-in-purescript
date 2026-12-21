@@ -54,6 +54,13 @@ jobs:
       - name: Check shell scripts
         run: shellcheck scripts/*.sh
 
+      # The steps below use --pure, which would silently ignore a change to spago.yaml that
+      # is missing from spago.lock.
+      - name: Check that spago.lock is up to date
+        run: |
+          spago install
+          git diff --exit-code -- spago.lock
+
       # --pure               use spago.lock exactly as committed
       # --strict             treat warnings as errors
       # --pedantic-packages  reject unused or undeclared dependencies

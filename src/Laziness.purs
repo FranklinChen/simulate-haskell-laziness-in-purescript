@@ -52,7 +52,8 @@ import Partial.Unsafe (unsafeCrashWith)
 -- | Haskell: `undefined :: a`
 -- |
 -- | A value that crashes when it is evaluated, and is harmless until then. That
--- | makes it a probe: wherever the crash appears is where evaluation happened.
+-- | makes it a good detector: wherever the crash appears is where evaluation
+-- | happened.
 -- |
 -- | By the translation rule, Haskell's `a` becomes `Lazy a`. Without the
 -- | `defer`, strict PureScript would crash while loading this module. The message

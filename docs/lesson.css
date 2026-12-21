@@ -17,7 +17,7 @@ body {
 }
 
 main {
-  max-width: 60rem;
+  max-width: 62rem;
   margin: 0 auto;
   padding: 2.5rem 1.25rem 5rem;
 }
@@ -47,6 +47,12 @@ h3 {
 
 code {
   font: 0.9375rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Code within a sentence must not be broken across lines. */
+p code,
+figcaption code {
+  white-space: nowrap;
 }
 
 pre {
@@ -82,11 +88,18 @@ legend {
 }
 
 input[type="radio"] {
-  width: 1.375rem;
-  height: 1.375rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  vertical-align: middle;
   margin: 0.25rem 0.5rem 0.5rem 0;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.hint {
+  margin-right: 0.75rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
 }
 
 figure {
@@ -120,6 +133,18 @@ summary {
   color: var(--accent);
   font-weight: 600;
   cursor: pointer;
+}
+
+table {
+  margin: 1rem 0;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.5rem 1.5rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
 }
 
 .purescript {
