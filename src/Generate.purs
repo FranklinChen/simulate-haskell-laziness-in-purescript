@@ -1,5 +1,5 @@
--- | Regenerates everything in `docs` except the style sheet, and the marked code
--- | blocks in `README.md`:
+-- | Regenerates everything in `docs` except the style sheet and the script, and the
+-- | marked code blocks in `README.md`:
 -- |
 -- | ```bash
 -- | spago run --main Generate
@@ -17,11 +17,11 @@ import Lesson (LessonCode, TypeCode, lessonPage)
 import Markup (Markup, render)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (readTextFile, writeTextFile)
-import Programs (Program)
+import Programs (DataType(..), Given(..), Use(..))
 import Programs as Programs
-import Replay (replay)
+import Run (runProgram)
 import Snippet (SnippetError, SourceFile, describeError, extract, fillDocument)
-import Timeline (Run, comparison)
+import Timeline (comparison)
 import Trace (record)
 import TraceFile (renderTrace)
 
@@ -39,16 +39,16 @@ main = do
 
   sharing <- runProgram Programs.sharing
   unusedElement <- runProgram Programs.unusedElement
-  dataDefined <- runProgram Programs.dataDefined
-  dataField <- runProgram Programs.dataField
-  dataArgument <- runProgram Programs.dataArgument
-  strictDefined <- runProgram Programs.strictDefined
-  strictField <- runProgram Programs.strictField
-  strictArgument <- runProgram Programs.strictArgument
-  strictUnused <- runProgram Programs.strictUnused
-  newtypeDefined <- runProgram Programs.newtypeDefined
-  newtypeField <- runProgram Programs.newtypeField
-  newtypeArgument <- runProgram Programs.newtypeArgument
+  dataDefined <- whole LazyField DefinedField
+  dataField <- whole LazyField UndefinedField
+  dataArgument <- whole LazyField UndefinedArgument
+  strictDefined <- whole StrictField DefinedField
+  strictField <- whole StrictField UndefinedField
+  strictArgument <- whole StrictField UndefinedArgument
+  strictUnused <- runExperiment StrictField UndefinedField ArgumentIgnored
+  newtypeDefined <- whole NoConstructor DefinedField
+  newtypeField <- whole NoConstructor UndefinedField
+  newtypeArgument <- whole NoConstructor UndefinedArgument
 
   -- The two pictures in the README.
   writeMarkup "docs/undefined-field.svg" "" $
@@ -71,6 +71,9 @@ main = do
     , newtypeField
     , newtypeArgument
     }
+  where
+  whole dataType given = runExperiment dataType given WholeList
+  runExperiment dataType given use = runProgram (Programs.experiment { dataType, given, use })
 
 -- | Collect the code that the lesson shows.
 lessonCode :: SourceFile -> SourceFile -> Either SnippetError LessonCode
@@ -94,12 +97,6 @@ readSource path = { path, content: _ } <$> readTextFile UTF8 path
 -- | Stop generating if a snippet cannot be found.
 orThrow :: forall a. Either SnippetError a -> Effect a
 orThrow = either (throw <<< describeError) pure
-
--- | Record a program and replay it for drawing.
-runProgram :: Program -> Effect Run
-runProgram program = do
-  trace <- record program.run
-  pure { haskell: program.haskell, thunks: program.thunks, snapshots: replay program.thunks trace }
 
 -- | Write a document after the given first line.
 writeMarkup :: String -> String -> Markup -> Effect Unit

@@ -18,6 +18,8 @@ spago build --strict --pedantic-packages               # Build; warnings are err
 spago test                                             # Run all tests
 spago run                                              # Run the demonstration
 spago run --main Generate                              # Regenerate docs/ and README code
+spago bundle                                           # Rebuild docs/lesson.js
+scripts/check-page.sh                                  # Check that the script works
 scripts/compare-with-ghc.sh                            # Compare with GHC
 shellcheck scripts/*.sh                                # Check shell scripts
 purs-tidy format-in-place 'src/**/*.purs' 'test/**/*.purs'  # Format
@@ -28,7 +30,8 @@ Spago does not repeat warnings for modules that are already compiled. Delete
 
 CI (`.github/workflows/ci.yml`) checks formatting and `spago.lock`, builds from scratch, runs the
 tests, and runs the demonstration. It also fails if the generated documents are not
-up to date, if the recordings differ from those of GHC, or if a shell script does
+up to date, if the script of the page does not work, if the recordings differ from those of
+GHC, or if a shell script does
 not pass `shellcheck`.
 
 ## Design
@@ -44,10 +47,21 @@ The pictures come from a pipeline in which only the first and last steps have
 effects:
 
 ```text
-Programs --record--> Trace --replay--> Snapshot --frame--> Markup --render--> docs/
-         (Trace)           (Replay)            (Timeline,          (Markup,
-                                                Lesson)             Generate)
+Programs --record--> Trace --replay--> Snapshot --draw--> Markup --render--> docs/
+         (Trace)           (Replay)            (Diagram,          (Markup,
+                                                Timeline,          Generate)
+                                                Stepper)
 ```
+
+The laboratory runs the same pipeline in the reader's browser.
+
+- **`src/Programs.purs`** contains every experiment that the laboratory offers, so GHC
+  checks each of them. Do not add a choice there that is not in `allPrograms`.
+- **`src/Diagram.purs`** takes states and values from the recording. The content of an
+  unevaluated thunk, and what refers to it, come from the program's description. The tests
+  check that the two agree: something visible must ask for every thunk under evaluation.
+- **`src/Interactive.purs`** is the entry point of `docs/lesson.js`. `src/Page.js` contains
+  all the browser code, and makes no decisions.
 
 - **`probe`** in `src/Trace.purs` is the key to accuracy. It wraps a thunk in
   another thunk that reports its evaluation, so the lesson's functions run
@@ -57,8 +71,11 @@ Programs --record--> Trace --replay--> Snapshot --frame--> Markup --render--> do
 - **Duplication:** `haskell/Reference.hs` repeats the types, functions, programs, and
   probe on purpose, because the comparison needs an independent implementation.
   Nothing else should be written twice.
-- **`docs/index.html`** needs no JavaScript. Each run is a group of radio buttons,
-  and `docs/lesson.css` shows the frame that belongs to the chosen one.
+- **`docs/index.html`** must stay useful without JavaScript, and must open straight from
+  disk. Each run is a group of radio buttons, and `docs/lesson.css` shows the frame that
+  belongs to the chosen one. Showing a frame also starts its CSS animations. The script adds
+  only playback and the laboratory. It is not a module, because browsers do not load modules
+  from disk.
 - **`docs/lesson.css`** is the only file in `docs/` that is edited by hand. GitHub Pages
   publishes this folder from the `main` branch. The empty file `.nojekyll` tells it to
   serve the files unchanged.

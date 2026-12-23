@@ -1,21 +1,21 @@
--- | The example programs. The demonstration, the pictures, the trace file, and
--- | the comparison with GHC all use this one list.
+-- | The example programs. The demonstration, the pictures, the trace file, the
+-- | laboratory, and the comparison with GHC all use this one list.
 -- |
 -- | `haskell/Reference.hs` contains the same programs, in the same order.
 module Programs
-  ( Program
+  ( DataType(..)
+  , Experiment
+  , Given(..)
+  , Piece(..)
+  , Program
+  , Use(..)
+  , allExperiments
   , allPrograms
-  , dataArgument
-  , dataDefined
-  , dataField
-  , newtypeArgument
-  , newtypeDefined
-  , newtypeField
+  , allTypes
+  , allGivens
+  , allUses
+  , experiment
   , sharing
-  , strictArgument
-  , strictDefined
-  , strictField
-  , strictUnused
   , unusedElement
   ) where
 
@@ -29,27 +29,23 @@ import Trace (Recorder, Thunk(..), probe)
 -- | An expression whose value is a list of numbers.
 type Program =
   { haskell :: String -- ^ the expression in Haskell
-  , thunks :: Array Thunk -- ^ the thunks that exist in it, outermost first
+  , thunks :: Array { thunk :: Thunk, expression :: Array Piece }
+  -- ^ the thunks that exist in it, outermost first, and what each will evaluate
+  , list :: { expression :: Array Piece, value :: Array Piece }
+  -- ^ the list as a whole, before and after it is known, for drawing it
   , run :: Recorder -> Lazy (List (Lazy Int)) -- ^ the same expression, with probes
   }
 
--- | Every program, grouped by experiment. The lesson presents them type by type
--- | instead.
+-- | Part of an expression in a picture: code, or a place that refers to a thunk.
+data Piece
+  = Code String
+  | Pointer Thunk
+
+derive instance Eq Piece
+
+-- | Every program: two about thunks in general, then every possible experiment.
 allPrograms :: Array Program
-allPrograms =
-  [ sharing
-  , unusedElement
-  , dataDefined
-  , strictDefined
-  , newtypeDefined
-  , dataField
-  , strictField
-  , newtypeField
-  , dataArgument
-  , strictArgument
-  , newtypeArgument
-  , strictUnused
-  ]
+allPrograms = [ sharing, unusedElement ] <> map experiment allExperiments
 
 --------------------------------------------------------------------------------
 -- Thunks in general
@@ -59,112 +55,148 @@ allPrograms =
 sharing :: Program
 sharing =
   { haskell: "let n = 2 + 3 in [n, n]"
-  , thunks: [ Variable ]
+  , thunks: [ { thunk: Variable, expression: [ Code "2 + 3" ] } ]
+  , list: { expression: pair, value: pair }
   , run: \report -> defer \_ ->
       let
         n = probe report Variable show (defer \_ -> 2 + 3)
       in
         cons n (cons n nil)
   }
+  where
+  pair = [ Code "[", Pointer Variable, Code ", ", Pointer Variable, Code "]" ]
 
 -- | A thunk nobody needs is never evaluated.
 unusedElement :: Program
 unusedElement =
   { haskell: "let n = undefined in take 1 [1, n]"
-  , thunks: [ Variable ]
+  , thunks: [ { thunk: Variable, expression: [ Code "undefined" ] } ]
+  , list:
+      { expression: [ Code "take 1 [1, ", Pointer Variable, Code "]" ]
+      , value: [ Code "[1]" ]
+      }
   , run: \report -> defer \_ ->
       takeN 1 (cons (pure 1) (cons (probe report Variable show undefined) nil))
   }
 
 --------------------------------------------------------------------------------
--- A defined field
+-- Experiments with the three types
 --------------------------------------------------------------------------------
 
-dataDefined :: Program
-dataDefined = onData "fData (MkData 10)" (pure 10)
+-- | Three choices that together determine a program.
+type Experiment = { dataType :: DataType, given :: Given, use :: Use }
 
-strictDefined :: Program
-strictDefined = onStrict "fStrict (MkStrict 10)" (pure 10)
+-- | Every experiment that the laboratory offers.
+allExperiments :: Array Experiment
+allExperiments = do
+  use <- allUses
+  given <- allGivens
+  dataType <- allTypes
+  pure { dataType, given, use }
 
-newtypeDefined :: Program
-newtypeDefined = onNewtype "fNewtype (MkNewtype 10)" (pure 10)
+-- | The type under study, and with it the function that matches on it.
+data DataType = LazyField | StrictField | NoConstructor
 
---------------------------------------------------------------------------------
--- An undefined field
---------------------------------------------------------------------------------
+derive instance Eq DataType
 
-dataField :: Program
-dataField = onData "fData (MkData undefined)" undefined
+-- | The argument of the function.
+data Given
+  = DefinedField -- ^ `MkData 10`
+  | UndefinedField -- ^ `MkData undefined`
+  | UndefinedArgument -- ^ `undefined`
 
-strictField :: Program
-strictField = onStrict "fStrict (MkStrict undefined)" undefined
+derive instance Eq Given
 
-newtypeField :: Program
-newtypeField = onNewtype "fNewtype (MkNewtype undefined)" undefined
+-- | How much of the result is needed.
+data Use
+  = WholeList -- ^ `fData x`
+  | FirstElement -- ^ `take 1 (fData x)`
+  | ArgumentIgnored -- ^ `const [1] x`
 
--- | `MkData` applied to a field: two thunks.
-onData :: String -> Lazy Int -> Program
-onData haskell field =
-  { haskell
-  , thunks: [ Argument, Field ]
-  , run: \report -> defer \_ ->
-      fData (probe report Argument describeData (mkData (probe report Field show field)))
+derive instance Eq Use
+
+allTypes :: Array DataType
+allTypes = [ LazyField, StrictField, NoConstructor ]
+
+allGivens :: Array Given
+allGivens = [ DefinedField, UndefinedField, UndefinedArgument ]
+
+allUses :: Array Use
+allUses = [ WholeList, FirstElement, ArgumentIgnored ]
+
+-- | The program for an experiment.
+experiment :: Experiment -> Program
+experiment { dataType, given, use } =
+  { haskell: before <> argument <> after
+  , thunks
+  , list:
+      { expression: [ Code before, Pointer outermost, Code after ]
+      , value: case use of
+          WholeList -> [ Code "[1, ", Pointer element, Code "]" ]
+          FirstElement -> [ Code "[1]" ]
+          ArgumentIgnored -> [ Code "[1]" ]
+      }
+  , run: \report -> defer \_ -> case dataType of
+      LazyField -> consume fData case given of
+        UndefinedArgument -> probe report Argument describeData undefined
+        _ -> probe report Argument describeData (mkData (probedField report))
+      StrictField -> consume fStrict case given of
+        UndefinedArgument -> probe report Argument describeStrict undefined
+        _ -> probe report Argument describeStrict (mkStrict (probedField report))
+      -- There is no thunk around a newtype constructor, so there is only one place
+      -- for a probe. It goes by the name of whatever the program supplies.
+      NoConstructor -> consume fNewtype case given of
+        UndefinedArgument -> MkNewtype (probe report Argument show undefined)
+        _ -> MkNewtype (probedField report)
   }
+  where
+  names = case dataType of
+    LazyField -> { function: "fData", constructor: "MkData" }
+    StrictField -> { function: "fStrict", constructor: "MkStrict" }
+    NoConstructor -> { function: "fNewtype", constructor: "MkNewtype" }
 
--- | `MkStrict` applied to a field. The field starts out as a thunk, but
--- | evaluating the argument evaluates it too.
-onStrict :: String -> Lazy Int -> Program
-onStrict haskell field =
-  { haskell
-  , thunks: [ Argument, Field ]
-  , run: \report -> defer \_ ->
-      fStrict (probe report Argument describeStrict (mkStrict (probe report Field show field)))
-  }
+  { before, after } = case use of
+    WholeList -> { before: names.function <> " ", after: "" }
+    FirstElement -> { before: "take 1 (" <> names.function <> " ", after: ")" }
+    ArgumentIgnored -> { before: "const [1] ", after: "" }
 
--- | `MkNewtype` applied to a field. There is no thunk around the constructor, so
--- | there is nothing to probe there.
-onNewtype :: String -> Lazy Int -> Program
-onNewtype haskell field =
-  { haskell
-  , thunks: [ Field ]
-  , run: \report -> defer \_ -> fNewtype (MkNewtype (probe report Field show field))
-  }
+  -- The same choice as in `before`, for running instead of writing.
+  consume :: forall a. (a -> List (Lazy Int)) -> a -> List (Lazy Int)
+  consume function x = case use of
+    WholeList -> function x
+    FirstElement -> takeN 1 (function x)
+    ArgumentIgnored -> const (cons (pure 1) nil) x
 
---------------------------------------------------------------------------------
--- An undefined argument
---------------------------------------------------------------------------------
+  field :: { haskell :: String, value :: Lazy Int }
+  field = case given of
+    DefinedField -> { haskell: "10", value: pure 10 }
+    UndefinedField -> { haskell: "undefined", value: undefined }
+    UndefinedArgument -> { haskell: "undefined", value: undefined }
 
-dataArgument :: Program
-dataArgument =
-  { haskell: "fData undefined"
-  , thunks: [ Argument ]
-  , run: \report -> defer \_ -> fData (probe report Argument describeData undefined)
-  }
+  probedField :: Recorder -> Lazy Int
+  probedField report = probe report Field show field.value
 
-strictArgument :: Program
-strictArgument =
-  { haskell: "fStrict undefined"
-  , thunks: [ Argument ]
-  , run: \report -> defer \_ -> fStrict (probe report Argument describeStrict undefined)
-  }
+  argument = case given of
+    UndefinedArgument -> "undefined"
+    _ -> "(" <> names.constructor <> " " <> field.haskell <> ")"
 
--- | With no constructor at run time, the argument and its field are one thunk.
-newtypeArgument :: Program
-newtypeArgument =
-  { haskell: "fNewtype undefined"
-  , thunks: [ Argument ]
-  , run: \report -> defer \_ -> fNewtype (MkNewtype (probe report Argument show undefined))
-  }
+  wholeArgument = { thunk: Argument, expression: _ }
+  onlyField = { thunk: Field, expression: [ Code field.haskell ] }
 
--- | A strict field is not evaluated until its constructor is.
-strictUnused :: Program
-strictUnused =
-  { haskell: "const [1] (MkStrict undefined)"
-  , thunks: [ Argument, Field ]
-  , run: \report -> defer \_ ->
-      const (cons (pure 1) nil)
-        (probe report Argument describeStrict (mkStrict (probe report Field show undefined)))
-  }
+  thunks = case given, dataType of
+    UndefinedArgument, _ -> [ wholeArgument [ Code "undefined" ] ]
+    _, NoConstructor -> [ onlyField ]
+    _, _ -> [ wholeArgument [ Code (names.constructor <> " "), Pointer Field ], onlyField ]
+
+  -- What the function receives, and what ends up in its list.
+  outermost = case given, dataType of
+    UndefinedArgument, _ -> Argument
+    _, NoConstructor -> Field
+    _, _ -> Argument
+
+  element = case given of
+    UndefinedArgument -> Argument
+    _ -> Field
 
 --------------------------------------------------------------------------------
 -- Describing values

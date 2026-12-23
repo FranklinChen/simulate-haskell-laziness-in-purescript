@@ -7,6 +7,7 @@ module Markup
   , element
   , prose
   , render
+  , renderAll
   , text
   , (:=)
   ) where
@@ -56,6 +57,9 @@ render = case _ of
     "<" <> name <> foldMap renderAttribute attributes <> case children of
       [] -> " />"
       _ -> ">" <> foldMap render children <> "</" <> name <> ">"
+
+renderAll :: Array Markup -> String
+renderAll = foldMap render
 
 renderAttribute :: Attribute -> String
 renderAttribute (Attribute name value) = " " <> name <> "=\"" <> escape value <> "\""

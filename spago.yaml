@@ -16,6 +16,12 @@ package:
     - prelude
     - refs
     - strings
+  bundle:
+    module: Interactive
+    outfile: docs/lesson.js
+    platform: browser
+    type: app
+    minify: true
   test:
     main: Test.Main
     dependencies:

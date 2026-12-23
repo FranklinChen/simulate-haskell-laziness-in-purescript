@@ -12,8 +12,7 @@
 -- |
 -- | Colors are repeated in words, so that nothing depends on seeing them.
 module Timeline
-  ( Run
-  , comparison
+  ( comparison
   , frame
   ) where
 
@@ -24,20 +23,15 @@ import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NonEmpty
 import Data.Foldable (foldl, maximum, sum)
 import Data.Maybe (Maybe(..), fromMaybe)
-import Data.String (joinWith)
-import Markup (Attribute, Markup, element, text, (:=))
-import Replay (Snapshot, ThunkState(..))
+import Drawing (appearance, faded, ink, label, margin, paper, rectangle, svg, terminal, translate)
+import Markup (Markup, element, (:=))
+import Replay (Snapshot, ThunkState)
+import Run (Run)
 import Trace (Thunk, thunkLabel)
-
--- | A program together with its replay.
-type Run = { haskell :: String, thunks :: Array Thunk, snapshots :: Array Snapshot }
 
 --------------------------------------------------------------------------------
 -- Measurements, in SVG units
 --------------------------------------------------------------------------------
-
-margin :: Int
-margin = 16
 
 -- | Space for the row labels.
 labelWidth :: Int
@@ -70,7 +64,7 @@ runWidth run = columnLeft (Array.length run.snapshots)
 
 -- | Step numbers, one row for each thunk, and the row of printed text.
 runHeight :: Run -> Int
-runHeight run = numbersHeight + rowHeight * (Array.length run.thunks + 1)
+runHeight run = numbersHeight + rowHeight * (Array.length run.program.thunks + 1)
 
 --------------------------------------------------------------------------------
 -- Whole pictures
@@ -81,7 +75,7 @@ runHeight run = numbersHeight + rowHeight * (Array.length run.thunks + 1)
 frame :: Int -> Run -> Markup
 frame step run = svg (runWidth run) (runHeight run) description [ timeline step run ]
   where
-  description = "Timeline of " <> run.haskell <> " up to step " <> show (step + 1)
+  description = "Timeline of " <> run.program.haskell <> " up to step " <> show (step + 1)
 
 -- | Complete timelines, one above another, each below its source.
 comparison :: String -> Array Run -> Markup
@@ -97,30 +91,10 @@ comparison description runs = svg width height description (foldl place { top: 0
   place { top, drawn } run =
     { top: top + blockHeight run
     , drawn: Array.snoc drawn $ translate 0 top
-        [ label { x: 0, y: 18, anchor: "start", size: 15, weight: "600", color: ink } run.haskell
+        [ label { x: 0, y: 18, anchor: "start", size: 15, weight: "600", color: ink } run.program.haskell
         , translate 0 titleHeight [ timeline (Array.length run.snapshots - 1) run ]
         ]
     }
-
--- | The outer element. The picture brings its own background, so that it can be
--- | read on a dark page as well.
-svg :: Int -> Int -> String -> Array Markup -> Markup
-svg width height description children =
-  element "svg"
-    [ "xmlns" := "http://www.w3.org/2000/svg"
-    , "viewBox" := joinWith " " (map show [ 0, 0, fullWidth, fullHeight ])
-    , "width" := show fullWidth
-    , "height" := show fullHeight
-    , "role" := "img"
-    , "aria-label" := description
-    , "font-family" := "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-    ]
-    [ rectangle { x: 0, y: 0, width: fullWidth, height: fullHeight } [ "fill" := paper, "rx" := "8" ]
-    , translate margin margin children
-    ]
-  where
-  fullWidth = width + 2 * margin
-  fullHeight = height + 2 * margin
 
 --------------------------------------------------------------------------------
 -- One timeline
@@ -129,7 +103,7 @@ svg width height description children =
 timeline :: Int -> Run -> Markup
 timeline step run = element "g" [] $
   Array.mapWithIndex (stepNumber step) run.snapshots
-    <> Array.concat (Array.mapWithIndex thunkRow run.thunks)
+    <> Array.concat (Array.mapWithIndex thunkRow (map _.thunk run.program.thunks))
     <> printedRow
   where
   -- The part of the story told so far.
@@ -149,21 +123,24 @@ timeline step run = element "g" [] $
         [ "fill" := terminal, "rx" := "4" ]
     ] <> Array.concat (Array.mapWithIndex printedText visible)
     where
-    top = rowTop (Array.length run.thunks)
+    top = rowTop (Array.length run.program.thunks)
 
     printedText :: Int -> Snapshot -> Array Markup
     printedText column snapshot = case snapshot.printed of
       Nothing -> []
       Just output ->
-        [ label
-            { x: columnLeft column + 10
-            , y: top + 19
-            , anchor: "start"
-            , size: 14
-            , weight: "600"
-            , color: paper
-            }
-            output
+        -- The style sheet animates what the current step has just printed.
+        [ element "g" (if column == step then [ "class" := "changed" ] else [])
+            [ label
+                { x: columnLeft column + 10
+                , y: top + 19
+                , anchor: "start"
+                , size: 14
+                , weight: "600"
+                , color: paper
+                }
+                output
+            ]
         ]
 
 rowTop :: Int -> Int
@@ -210,57 +187,3 @@ band top column columns state = element "g" []
   ]
   where
   look = appearance state
-
-type Appearance =
-  { fill :: String, stroke :: String, ink :: String, border :: Array Attribute, words :: String }
-
-appearance :: ThunkState -> Appearance
-appearance = case _ of
-  Waiting ->
-    { fill: paper, stroke: "#8b93a1", ink: "#5b6472", border: [ "stroke-dasharray" := "4 3" ], words: "not evaluated" }
-  Evaluating ->
-    { fill: "#ffd666", stroke: "#b98900", ink, border: [], words: "evaluating" }
-  Evaluated value ->
-    { fill: "#cfe8ff", stroke: "#2f74b5", ink, border: [], words: value }
-  Failed ->
-    { fill: "#b3261e", stroke: "#7d1a15", ink: paper, border: [], words: "crash" }
-
---------------------------------------------------------------------------------
--- Colors and shapes
---------------------------------------------------------------------------------
-
-ink :: String
-ink = "#1b2330"
-
-faded :: String
-faded = "#6b7380"
-
-paper :: String
-paper = "#ffffff"
-
-terminal :: String
-terminal = "#1b2330"
-
-rectangle :: { x :: Int, y :: Int, width :: Int, height :: Int } -> Array Attribute -> Markup
-rectangle { x, y, width, height } attributes =
-  element "rect"
-    ([ "x" := show x, "y" := show y, "width" := show width, "height" := show height ] <> attributes)
-    []
-
-type LabelStyle =
-  { x :: Int, y :: Int, anchor :: String, size :: Int, weight :: String, color :: String }
-
-label :: LabelStyle -> String -> Markup
-label style content =
-  element "text"
-    [ "x" := show style.x
-    , "y" := show style.y
-    , "text-anchor" := style.anchor
-    , "font-size" := show style.size
-    , "font-weight" := style.weight
-    , "fill" := style.color
-    ]
-    [ text content ]
-
-translate :: Int -> Int -> Array Markup -> Markup
-translate x y = element "g" [ "transform" := ("translate(" <> show x <> " " <> show y <> ")") ]

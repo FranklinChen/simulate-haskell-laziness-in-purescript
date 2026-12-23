@@ -1,18 +1,18 @@
 -- | The text of the visual lesson, `docs/index.html`.
 -- |
 -- | Each chapter asks for a prediction, lets the reader step through recorded
--- | runs, and then explains. The page needs no JavaScript: the steps are radio
--- | buttons, and `docs/lesson.css` shows the frame that belongs to the chosen one.
+-- | runs, and then explains. The chapters need no JavaScript. The laboratory at the
+-- | end does, because it runs programs in the page (see `Laboratory`).
 module Lesson (LessonCode, LessonRuns, TypeCode, lessonPage) where
 
 import Prelude
 
 import Data.Array as Array
-import Data.Maybe (maybe)
 import Data.String (joinWith)
-import Markup (Markup, element, prose, text, (:=))
-import Replay (Snapshot)
-import Timeline (Run, comparison, frame)
+import Markup (Markup, element, text, (:=))
+import Run (Run, printedIn)
+import Stepper (paragraph, scrollable, stepper)
+import Timeline (comparison)
 
 -- | The recorded runs that the lesson shows.
 type LessonRuns =
@@ -51,9 +51,12 @@ lessonPage source runs = element "html" [ "lang" := "en" ]
       -- An empty icon, so that browsers do not ask the server for one.
       , element "link" [ "rel" := "icon", "href" := "data:," ] []
       , element "link" [ "rel" := "stylesheet", "href" := "lesson.css" ] []
+      -- Not a module, because browsers refuse to load modules straight from disk.
+      -- A script element needs a closing tag, so it cannot be empty.
+      , element "script" [ "src" := "lesson.js", "defer" := "defer" ] [ text " " ]
       ]
   , element "body" []
-      [ element "main" [] (introduction source <> Array.concat (chapters source runs) <> sources) ]
+      [ element "main" [] (introduction source <> Array.concat (chapters source runs) <> laboratory <> sources) ]
   ]
 
 introduction :: LessonCode -> Array Markup
@@ -64,7 +67,7 @@ introduction source =
   , code source.types
   , paragraph "By the end, you will be able to tell these three types apart by what they evaluate, and when."
   , paragraph
-      "In each recording, time runs from left to right. Choose a step, or select one and press the arrow keys. Try to predict each step before you look at it."
+      "Press Play, or choose the steps yourself. The boxes show what exists at that moment, and a dot refers to another box. A moving arrow means that something is being asked for. Below them, the timeline keeps the whole story, from left to right. Try to predict each step before you look at it."
   ]
 
 chapters :: LessonCode -> LessonRuns -> Array (Array Markup)
@@ -159,11 +162,19 @@ shapes = joinWith "\n"
   , "Newtype                            thunk --> 10"
   ]
 
+-- | The script replaces this explanation with the real thing.
+laboratory :: Array Markup
+laboratory = chapter "6. Try it yourself"
+  [ paragraph "Build an experiment, and predict what it prints. Then watch it run, here in this page."
+  , element "div" [ "id" := "laboratory" ]
+      [ paragraph "This chapter needs JavaScript. The others work without it." ]
+  ]
+
 sources :: Array Markup
 sources =
   [ element "h2" [] [ text "Where the pictures come from" ]
   , paragraph
-      "None of the timelines is drawn by hand. Each thunk is wrapped in a probe that reports when its evaluation begins and ends, and the pictures are generated from those reports. The same programs run with the same probes in real Haskell, and the two recordings must be identical."
+      "None of the recordings is made up. Each thunk is wrapped in a probe that reports when its evaluation begins and ends, and the pictures are generated from those reports. The same programs run with the same probes in real Haskell, and the two recordings must be identical. That includes every experiment you can build in chapter 6."
   , paragraph
       "Haskell runs without optimization for this. When GHC optimizes, it may evaluate something earlier, as long as the result of the program stays the same."
   , element "h2" [] [ text "Where to go next" ]
@@ -181,15 +192,8 @@ sources =
 chapter :: String -> Array Markup -> Array Markup
 chapter title content = [ element "h2" [] [ text title ] ] <> content
 
-paragraph :: String -> Markup
-paragraph content = element "p" [] (prose content)
-
 code :: String -> Markup
 code content = element "pre" [] [ element "code" [] [ text content ] ]
-
--- | On a narrow screen, a wide picture scrolls instead of shrinking.
-scrollable :: Array Markup -> Markup
-scrollable = element "div" [ "class" := "scrollable" ]
 
 -- | An explanation that stays closed until the reader has made a prediction.
 answer :: String -> Markup
@@ -211,38 +215,16 @@ results rows = element "table" []
 
   row { typeName, field, argument } = element "tr" []
     [ element "th" [ "scope" := "row" ] [ element "code" [] [ text typeName ] ]
-    , element "td" [] [ printedIn field ]
-    , element "td" [] [ printedIn argument ]
+    , element "td" [] [ output field ]
+    , element "td" [] [ output argument ]
     ]
 
-  printedIn :: Run -> Markup
-  printedIn run = case maybe "" _.output (Array.last run.snapshots) of
+  output :: Run -> Markup
+  output run = case printedIn run of
     "" -> text "nothing"
-    output -> element "code" [] [ text output ]
+    printed -> element "code" [] [ text printed ]
 
 -- | How the type is translated. In PureScript, laziness is visible in the types.
 inPureScript :: String -> String -> Markup
 inPureScript explanation source = element "section" [ "class" := "purescript" ]
   [ element "h3" [] [ text "In PureScript" ], code source, paragraph explanation ]
-
--- | A recorded run with one button for each step. The identifier must be unique on
--- | the page, because it ties the buttons together.
-stepper :: String -> Run -> Markup
-stepper identifier run = element "fieldset" [] $
-  [ element "legend" [] [ element "code" [] [ text run.haskell ] ] ]
-    <> [ element "span" [ "class" := "hint" ] [ text "Steps" ] ]
-    <> Array.mapWithIndex button run.snapshots
-    <> [ element "div" [ "class" := "frames" ] (Array.mapWithIndex picture run.snapshots) ]
-  where
-  button :: Int -> Snapshot -> Markup
-  button step _ = element "input"
-    ( [ "type" := "radio"
-      , "name" := identifier
-      , "aria-label" := ("Step " <> show (step + 1))
-      ] <> if step == 0 then [ "checked" := "checked" ] else []
-    )
-    []
-
-  picture :: Int -> Snapshot -> Markup
-  picture step snapshot = element "figure" []
-    [ scrollable [ frame step run ], element "figcaption" [] (prose snapshot.caption) ]

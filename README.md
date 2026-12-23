@@ -27,8 +27,9 @@ The examples come from [this video](https://www.youtube.com/watch?v=xOGsS9rApD8)
 
 **[Open the lesson](https://franklinchen.github.io/simulate-haskell-laziness-in-purescript/)**
 
-In five short chapters, you predict what happens, step through the recording, and then
-read the explanation. Nothing needs to be installed. To read it offline, clone the
+In five short chapters, you predict what happens, watch the recording move step by step,
+and then read the explanation. In a sixth, you build your own experiments, and the
+PureScript runs in your browser. Nothing needs to be installed. To read it offline, clone the
 repository and open `docs/index.html`.
 
 A second lesson, [What a proof cannot see](https://franklinchen.github.io/laziness-lean/),
@@ -157,7 +158,7 @@ at run time, so there is no outer thunk, and pattern matching forces nothing.
 You need [Node.js](https://nodejs.org/) and these tools (the versions CI uses):
 
 ```bash
-npm install --global purescript@0.15.17 spago@1.0.6
+npm install --global purescript@0.15.17 spago@1.0.6 esbuild@0.28.2
 ```
 
 Then:
@@ -165,6 +166,7 @@ Then:
 ```bash
 spago run                  # print what each program prints
 spago run --main Generate  # record the programs and regenerate docs/
+spago bundle               # rebuild the script of the lesson page
 spago test                 # run the tests
 ```
 
@@ -187,10 +189,12 @@ read from top to bottom. Then look at `probe` in `src/Trace.purs`.
 | `src/Observe.purs`     | Prints a list piece by piece, and catches the crash      |
 | `src/Trace.purs`       | Probes, and recording a run                              |
 | `src/Replay.purs`      | Turns a recording into steps, with captions              |
-| `src/Timeline.purs`    | Draws the steps as SVG                                   |
+| `src/Diagram.purs`     | Draws which thunks exist, and what asks for them         |
+| `src/Timeline.purs`    | Draws the whole story from left to right                 |
+| `src/Laboratory.purs`  | The experiments that readers build themselves            |
 | `src/Lesson.purs`      | The text of the visual lesson                            |
 | `src/Snippet.purs`     | Copies code from the source into the lesson and README   |
-| `src/Generate.purs`    | Writes the files in `docs`                               |
+| `src/Generate.purs`    | Writes the page and the pictures in `docs`               |
 | `haskell/Reference.hs` | The same programs in Haskell                             |
 
 ## Exercises
@@ -206,12 +210,12 @@ read from top to bottom. Then look at `probe` in `src/Trace.purs`.
 
    <details><summary>Answer</summary>
 
-   All three programs that use `MkStrict`. The field is now evaluated before the
+   Those that contain `MkStrict`. The field is now evaluated before the
    argument, not inside it, and `const [1] (MkStrict undefined)` crashes although nothing
    needs the constructor.
 
    </details>
-2. Add the program `fData (MkData (2 + 3))` to `src/Programs.purs` and
+2. Add the program `let n = 2 + 3 in take 1 [n, n]` to `src/Programs.purs` and
    `haskell/Reference.hs`, at the same place in both lists. Predict its recording, then
    regenerate `docs/` and run `scripts/compare-with-ghc.sh`.
 3. Add the type `data Both = MkBoth Int !Int`. Where does each `Lazy` go? What

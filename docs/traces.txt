@@ -59,6 +59,70 @@ fNewtype undefined
   begin argument
   crash argument
   crashed: Prelude.undefined
+take 1 (fData (MkData 10))
+  begin argument
+  return argument = MkData _
+  print [1]
+  finished
+take 1 (fStrict (MkStrict 10))
+  begin argument
+  begin field
+  return field = 10
+  return argument = MkStrict 10
+  print [1]
+  finished
+take 1 (fNewtype (MkNewtype 10))
+  print [1]
+  finished
+take 1 (fData (MkData undefined))
+  begin argument
+  return argument = MkData _
+  print [1]
+  finished
+take 1 (fStrict (MkStrict undefined))
+  begin argument
+  begin field
+  crash field
+  crash argument
+  crashed: Prelude.undefined
+take 1 (fNewtype (MkNewtype undefined))
+  print [1]
+  finished
+take 1 (fData undefined)
+  begin argument
+  crash argument
+  crashed: Prelude.undefined
+take 1 (fStrict undefined)
+  begin argument
+  crash argument
+  crashed: Prelude.undefined
+take 1 (fNewtype undefined)
+  print [1]
+  finished
+const [1] (MkData 10)
+  print [1]
+  finished
+const [1] (MkStrict 10)
+  print [1]
+  finished
+const [1] (MkNewtype 10)
+  print [1]
+  finished
+const [1] (MkData undefined)
+  print [1]
+  finished
 const [1] (MkStrict undefined)
+  print [1]
+  finished
+const [1] (MkNewtype undefined)
+  print [1]
+  finished
+const [1] undefined
+  print [1]
+  finished
+const [1] undefined
+  print [1]
+  finished
+const [1] undefined
   print [1]
   finished

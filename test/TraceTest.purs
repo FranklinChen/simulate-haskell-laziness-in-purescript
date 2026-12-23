@@ -14,7 +14,7 @@ import Data.Maybe (Maybe(..))
 import Data.String (Pattern(..), contains)
 import Effect.Class (liftEffect)
 import Laziness (undefined)
-import Programs (Program, allPrograms, dataField, strictField)
+import Programs (DataType(..), Given(..), Program, Use(..), allPrograms, experiment)
 import Replay (Snapshot, ThunkState(..), replay)
 import Test.Transcript (transcriptOf)
 import Test.Unit (Test, TestSuite, suite, test)
@@ -45,11 +45,11 @@ tests = do
     test "has one snapshot for the start and one for each event" do
       forEachTrace \program trace ->
         Assert.equal (Array.length trace.events + 1)
-          (Array.length (replay program.thunks trace))
+          (Array.length (replay (thunksOf program) trace))
     test "shows every thunk that was evaluated" do
       forEachTrace \program trace ->
         Assert.assert ("missing a thunk: " <> program.haskell)
-          (all (_ `Array.elem` program.thunks) (Array.mapMaybe startedThunk trace.events))
+          (all (_ `Array.elem` thunksOf program) (Array.mapMaybe startedThunk trace.events))
     test "explains whether the list or an element is needed" do
       trace <- liftEffect (record dataField.run)
       Assert.equal
@@ -57,17 +57,27 @@ tests = do
         , "Printing the next element needs the field, so its evaluation begins."
         ]
         ( Array.filter (contains (Pattern "evaluation begins"))
-            (map _.caption (replay dataField.thunks trace))
+            (map _.caption (replay (thunksOf dataField) trace))
         )
     test "never changes a thunk after its evaluation has ended" do
       forEachTrace \program trace -> do
-        let snapshots = replay program.thunks trace
+        let snapshots = replay (thunksOf program) trace
         Assert.assert ("a finished thunk changed: " <> program.haskell)
           (all identity (Array.zipWith keepsFinished snapshots (Array.drop 1 snapshots)))
     test "fits the number of steps that docs/lesson.css supports" do
       forEachTrace \program trace ->
         Assert.assert ("too many steps: " <> program.haskell)
-          (Array.length (replay program.thunks trace) <= 8)
+          (Array.length (replay (thunksOf program) trace) <= 8)
+
+-- | Matching on an undefined field, lazy and strict.
+dataField :: Program
+dataField = experiment { dataType: LazyField, given: UndefinedField, use: WholeList }
+
+strictField :: Program
+strictField = experiment { dataType: StrictField, given: UndefinedField, use: WholeList }
+
+thunksOf :: Program -> Array Thunk
+thunksOf program = map _.thunk program.thunks
 
 -- | Run a check on the recording of every example program.
 forEachTrace :: (Program -> Trace -> Test) -> Test

@@ -4,6 +4,7 @@ module Test.Main (main) where
 import Prelude
 
 import Effect (Effect)
+import Test.DiagramTest as DiagramTest
 import Test.LazinessTest as LazinessTest
 import Test.MarkupTest as MarkupTest
 import Test.ObserveTest as ObserveTest
@@ -16,5 +17,6 @@ main = runTest do
   LazinessTest.tests
   ObserveTest.tests
   TraceTest.tests
+  DiagramTest.tests
   MarkupTest.tests
   SnippetTest.tests

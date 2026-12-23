@@ -1,3 +1,5 @@
+{-# LANGUAGE RankNTypes #-}
+
 -- | The same programs as @src/Programs.purs@, in real Haskell.
 --
 -- Run it with @runghc haskell/Reference.hs@. It prints a trace of each program in
@@ -102,17 +104,40 @@ programs =
   , ( "let n = undefined in take 1 [1, n]"
     , \report -> let n = probe report Variable show undefined in take 1 [1, n]
     )
-  , ("fData (MkData 10)", \report -> fData (dataOf report 10))
-  , ("fStrict (MkStrict 10)", \report -> fStrict (strictOf report 10))
-  , ("fNewtype (MkNewtype 10)", \report -> fNewtype (newtypeOf report 10))
-  , ("fData (MkData undefined)", \report -> fData (dataOf report undefined))
-  , ("fStrict (MkStrict undefined)", \report -> fStrict (strictOf report undefined))
-  , ("fNewtype (MkNewtype undefined)", \report -> fNewtype (newtypeOf report undefined))
-  , ("fData undefined", \report -> fData (probe report Argument describeData undefined))
-  , ("fStrict undefined", \report -> fStrict (probe report Argument describeStrict undefined))
-  , ("fNewtype undefined", \report -> fNewtype (probe report Argument describeNewtype undefined))
-  , ("const [1] (MkStrict undefined)", \report -> const [1] (strictOf report undefined))
   ]
+    ++ concatMap experiments uses
+
+-- | A way to use a function and its argument, in writing and for real.
+data Use = Use (String -> String -> String) (forall a. (a -> [Int]) -> a -> [Int])
+
+uses :: [Use]
+uses =
+  [ Use (\f x -> f ++ " " ++ x) (\f x -> f x)
+  , Use (\f x -> "take 1 (" ++ f ++ " " ++ x ++ ")") (\f x -> take 1 (f x))
+  , Use (\_ x -> "const [1] " ++ x) (\_ x -> const [1] x)
+  ]
+
+-- | Every type with a defined field, an undefined field, and an undefined argument.
+experiments :: Use -> [(String, Recorder -> [Int])]
+experiments (Use write use) =
+  concatMap withField [("10", 10), ("undefined", undefined)]
+    ++ [ ( write "fData" "undefined"
+         , \report -> use fData (probe report Argument describeData undefined)
+         )
+       , ( write "fStrict" "undefined"
+         , \report -> use fStrict (probe report Argument describeStrict undefined)
+         )
+       , ( write "fNewtype" "undefined"
+         , \report -> use fNewtype (probe report Argument describeNewtype undefined)
+         )
+       ]
+  where
+    withField :: (String, Int) -> [(String, Recorder -> [Int])]
+    withField (source, n) =
+      [ (write "fData" ("(MkData " ++ source ++ ")"), \report -> use fData (dataOf report n))
+      , (write "fStrict" ("(MkStrict " ++ source ++ ")"), \report -> use fStrict (strictOf report n))
+      , (write "fNewtype" ("(MkNewtype " ++ source ++ ")"), \report -> use fNewtype (newtypeOf report n))
+      ]
 
 -- | @MkData n@, with probes on the argument and the field.
 dataOf :: Recorder -> Int -> Data
